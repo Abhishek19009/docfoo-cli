@@ -1,10 +1,9 @@
 <div align="center">
 
-<h1>
-  <img src="assets/docfoo.svg#gh-light-mode-only" alt="DocFoo" width="44" align="absmiddle" />
-  <img src="assets/docfoo-white.svg#gh-dark-mode-only" alt="DocFoo" width="44" align="absmiddle" />
-  &nbsp;DocFoo
-</h1>
+<p>
+  <img src="assets/docfoo-wordmark.svg#gh-light-mode-only" alt="DocFoo" width="230" />
+  <img src="assets/docfoo-wordmark-dark.svg#gh-dark-mode-only" alt="DocFoo" width="230" />
+</p>
 
 <p><strong>Read the whole paper. Keep the figures. Skip the vector database.</strong></p>
 
