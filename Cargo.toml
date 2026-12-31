@@ -1,0 +1,9 @@
+[workspace]
+members = ["crates/docfoo-cli", "crates/docfoo-kg", "crates/docfoo-ocr"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.3"
+edition = "2021"
+license = "MIT"
+rust-version = "1.88"

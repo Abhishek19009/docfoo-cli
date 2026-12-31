@@ -1,0 +1,39 @@
+[package]
+name = "docfoo-cli"
+description = "Document scanning and grounded knowledge retrieval for people, scripts and agents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "docfoo"
+path = "src/main.rs"
+
+# Integration-test fixture, not a product entry point or release artifact.
+[[bin]]
+name = "fake-sidecar"
+path = "tests/support/fake-sidecar.rs"
+test = false
+bench = false
+
+[dependencies]
+base64 = "0.22"
+clap = { version = "4.6", features = ["derive", "wrap_help"] }
+clap_complete = "4.6"
+ctrlc = "3"
+crossterm = { version = "0.29", default-features = false, features = ["events", "windows"] }
+docfoo-kg = { path = "../docfoo-kg" }
+docfoo-ocr = { path = "../docfoo-ocr" }
+flate2 = "1"
+fs2 = "0.4"
+regex = "1"
+rpassword = "7"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = "0.4"
+tempfile = "3"
+ureq = { version = "=3.3.0", default-features = false, features = ["rustls"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }

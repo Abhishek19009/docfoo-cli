@@ -1,0 +1,2 @@
+# Match .editorconfig/.gitattributes on Windows and Unix.
+newline_style = "Unix"

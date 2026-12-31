@@ -1,0 +1,615 @@
+use std::process::Command;
+
+fn docfoo() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_docfoo"))
+}
+
+fn docfoo_with_fake_sidecar() -> Command {
+    let mut command = docfoo();
+    command.env("DOCFOO_SIDECAR_BIN", env!("CARGO_BIN_EXE_fake-sidecar"));
+    command
+}
+
+#[test]
+fn version_prints_the_package_version() {
+    let output = docfoo().arg("version").output().expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(env!("CARGO_PKG_VERSION")),
+        "stdout: {stdout}"
+    );
+}
+
+#[test]
+fn version_json_envelope_is_stable() {
+    let output = docfoo()
+        .args(["version", "--json"])
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json envelope");
+    assert_eq!(value["ok"], true);
+    assert_eq!(value["schema"], "docfoo.cli/1");
+    assert_eq!(value["command"], "version");
+    assert!(value["data"]["cliVersion"].is_string());
+    assert!(value["data"]["sidecarVersion"].is_null());
+}
+
+#[test]
+fn help_lists_core_commands() {
+    let output = docfoo().arg("help").output().expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    for command in [
+        "kg",
+        "scan",
+        "resources",
+        "notes",
+        "backup",
+        "restore",
+        "collections",
+        "model",
+        "auth",
+        "setup",
+        "version",
+        "update",
+    ] {
+        assert!(
+            stdout.contains(command),
+            "help is missing {command}: {stdout}"
+        );
+    }
+}
+
+#[test]
+fn kg_query_without_graph_reports_the_index_hint() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .args(["kg", "--query", "anything", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("kg --index"), "stderr: {stderr}");
+}
+
+#[test]
+fn kg_query_json_error_envelope() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .args(["--json", "kg", "--query", "anything", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert_eq!(output.status.code(), Some(1));
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json envelope");
+    assert_eq!(value["ok"], false);
+    assert_eq!(value["schema"], "docfoo.cli/1");
+    assert_eq!(value["command"], "kg");
+    assert_eq!(value["error"]["code"], "not_found");
+}
+
+#[test]
+fn kg_status_on_an_empty_workspace() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .args(["kg", "--status", "--json", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json envelope");
+    assert_eq!(value["command"], "kg.status");
+    assert_eq!(value["data"]["exists"], false);
+    assert_eq!(value["data"]["built"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn kg_index_with_no_resources_reports_nothing_to_index() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo_with_fake_sidecar()
+        .args([
+            "kg",
+            "--index",
+            "--model",
+            "fake-provider/fake-model",
+            "--workspace",
+        ])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("nothing to index"), "stderr: {stderr}");
+}
+
+#[test]
+fn unknown_flag_is_a_usage_error() {
+    let output = docfoo()
+        .args(["version", "--nope"])
+        .output()
+        .expect("run docfoo");
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn workspace_flag_is_accepted_after_the_subcommand() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .args(["version", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains(env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn version_verbose_shows_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .args(["version", "--verbose", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("workspace:"));
+    assert!(stdout.contains("models dir:"));
+    assert!(stdout.contains("platform:"));
+}
+
+#[test]
+fn model_list_uses_the_sidecar() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo_with_fake_sidecar()
+        .args(["model", "--list", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("fake-provider"), "stdout: {stdout}");
+    assert!(stdout.contains("fake-model"), "stdout: {stdout}");
+}
+
+#[test]
+fn model_list_json_envelope() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo_with_fake_sidecar()
+        .args(["model", "--list", "--json", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json envelope");
+    assert_eq!(value["command"], "model");
+    assert_eq!(value["data"]["providers"][0]["id"], "fake-provider");
+    assert_eq!(
+        value["data"]["providers"][0]["models"][1]["id"],
+        "other/model"
+    );
+}
+
+#[test]
+fn model_get_reads_the_workspace_file() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(
+        temp.path().join("model-selection.json"),
+        r#"{"kgModelKey":"fake-provider/fake-model"}"#,
+    )
+    .unwrap();
+    let output = docfoo()
+        .args(["model", "--get", "kg", "--json", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json envelope");
+    assert_eq!(value["data"]["key"], "fake-provider/fake-model");
+    assert_eq!(value["data"]["configured"], true);
+}
+
+#[test]
+fn model_get_defaults_to_kg_slot() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .args(["model", "--get", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("kg = (not set)"), "stdout: {stdout}");
+}
+
+#[test]
+fn model_set_validates_and_saves() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo_with_fake_sidecar()
+        .args([
+            "model",
+            "--set",
+            "kg",
+            "fake-provider/fake-model",
+            "--workspace",
+        ])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let saved = std::fs::read_to_string(temp.path().join("model-selection.json")).unwrap();
+    assert!(saved.contains("fake-provider/fake-model"));
+}
+
+#[test]
+fn model_set_rejects_unknown_model() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo_with_fake_sidecar()
+        .args(["model", "--set", "kg", "fake-provider/nope", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("unknown model"), "stderr: {stderr}");
+    assert!(!temp.path().join("model-selection.json").exists());
+}
+
+#[test]
+fn model_set_rejects_unknown_slot() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .args([
+            "model",
+            "--set",
+            "nope",
+            "fake-provider/fake-model",
+            "--workspace",
+        ])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("unknown model slot"), "stderr: {stderr}");
+}
+
+#[test]
+fn auth_status_never_prints_keys() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo_with_fake_sidecar()
+        .args(["auth", "--status", "--json", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let text = String::from_utf8_lossy(&output.stdout);
+    let value: serde_json::Value = serde_json::from_str(&text).expect("json envelope");
+    assert_eq!(value["ok"], true);
+    assert_eq!(value["data"]["providers"][0]["id"], "fake-provider");
+    assert!(value["data"]["providers"][0].get("key").is_none());
+    assert!(
+        !text.contains("apiKey"),
+        "status must not include key fields: {text}"
+    );
+}
+
+#[test]
+fn auth_set_reports_success_without_echoing_the_key() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo_with_fake_sidecar()
+        .args([
+            "auth",
+            "--set",
+            "fake-provider",
+            "--key",
+            "super-secret",
+            "--workspace",
+        ])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let combined = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        !combined.contains("super-secret"),
+        "output leaked the key: {combined}"
+    );
+}
+
+#[test]
+fn auth_logout_reports_success() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo_with_fake_sidecar()
+        .args(["auth", "--logout", "fake-provider", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("removed credential for fake-provider"));
+}
+
+#[test]
+fn auth_profiles_are_selected_per_process_and_forwarded_to_the_sidecar() {
+    let temp = tempfile::tempdir().unwrap();
+    for (flag, expected) in [
+        (Some("first"), "first"),
+        (None, "second"),
+        (Some("default"), "default"),
+    ] {
+        let log = temp.path().join(format!("{expected}.log"));
+        let mut command = docfoo_with_fake_sidecar();
+        command
+            .env("DOCFOO_PROFILE", "second")
+            .env_remove("DOCFOO_AGENT_DIR")
+            .env("FAKE_SIDECAR_AGENT_LOG", &log)
+            .args(["auth", "--status", "--json", "--workspace"])
+            .arg(temp.path());
+        if let Some(profile) = flag {
+            command.args(["--profile", profile]);
+        }
+        let output = command.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(value["data"]["profile"], expected);
+        let agent = if expected == "default" {
+            temp.path().join(".agent")
+        } else {
+            temp.path().join(".agent").join("profiles").join(expected)
+        };
+        assert_eq!(value["data"]["agentDir"], agent.display().to_string());
+        assert_eq!(
+            std::fs::read_to_string(log).unwrap().trim(),
+            agent.display().to_string()
+        );
+        assert_eq!(
+            value["data"]["providers"][0]["loginMethods"],
+            serde_json::json!(["api_key", "oauth"])
+        );
+    }
+}
+
+#[test]
+fn browser_auth_rejects_noninteractive_or_json_before_starting_sidecar() {
+    let temp = tempfile::tempdir().unwrap();
+    for json in [false, true] {
+        let mut command = docfoo();
+        command
+            .env("DOCFOO_SIDECAR_BIN", temp.path().join("missing-sidecar"))
+            .args([
+                "auth",
+                "--login",
+                "openai-codex",
+                "--no-browser",
+                "--profile",
+                "first",
+                "--workspace",
+            ])
+            .arg(temp.path());
+        if json {
+            command.arg("--json");
+        }
+        let output = command.output().unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(text.contains("interactive terminal"), "{text}");
+        assert!(!temp.path().join(".agent").exists());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn socket_identity_is_checked_before_sending_profile_credentials() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixListener;
+    for identity in ["wrong", "missing", "matching"] {
+        let temp = tempfile::tempdir().unwrap();
+        let socket = temp.path().join("agent.sock");
+        let expected = temp.path().join(".agent").join("profiles").join("second");
+        std::fs::create_dir_all(&expected).unwrap();
+        let claimed = match identity {
+            "matching" => Some(expected.display().to_string()),
+            "wrong" => Some(temp.path().join("another-profile").display().to_string()),
+            _ => None,
+        };
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut kinds = Vec::new();
+            for line in BufReader::new(stream.try_clone().unwrap()).lines() {
+                let request: serde_json::Value = serde_json::from_str(&line.unwrap()).unwrap();
+                kinds.push(request["type"].as_str().unwrap().to_string());
+                let reply = if request["type"] == "ping" {
+                    serde_json::json!({"type":"pong", "requestId":request["requestId"], "agentDir":claimed})
+                } else {
+                    serde_json::json!({"type":"auth_set_response", "requestId":request["requestId"], "success":true})
+                };
+                writeln!(stream, "{reply}").unwrap();
+            }
+            kinds
+        });
+        let output = docfoo_with_fake_sidecar()
+            .env("DOCFOO_SIDECAR_SOCKET", &socket)
+            .env_remove("DOCFOO_AGENT_DIR")
+            .args([
+                "--profile",
+                "second",
+                "auth",
+                "--set",
+                "fake-provider",
+                "--key",
+                "offline-secret",
+                "--json",
+                "--workspace",
+            ])
+            .arg(temp.path())
+            .output()
+            .unwrap();
+        let kinds = server.join().unwrap();
+        if identity == "matching" {
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stdout)
+            );
+            assert_eq!(kinds, ["ping", "auth_set"]);
+        } else {
+            assert_eq!(output.status.code(), Some(1));
+            assert!(String::from_utf8_lossy(&output.stdout).contains("different auth profile"));
+            assert_eq!(
+                kinds,
+                ["ping"],
+                "no secret should be sent before profile validation"
+            );
+        }
+        assert!(!String::from_utf8_lossy(&output.stdout).contains("offline-secret"));
+    }
+}
+
+#[test]
+fn auth_help_explains_chatgpt_browser_and_profiles() {
+    let output = docfoo().args(["auth", "--help"]).output().unwrap();
+    let help = String::from_utf8_lossy(&output.stdout);
+    for option in ["--login", "openai-codex", "--no-browser", "--profile"] {
+        assert!(help.contains(option), "{help}");
+    }
+    let output = docfoo()
+        .args(["auth", "--status", "--no-browser"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn completions_bash_prints_a_script() {
+    let output = docfoo()
+        .args(["completions", "bash"])
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("docfoo"), "stdout: {stdout}");
+    assert!(stdout.contains("complete"), "stdout: {stdout}");
+}
+
+fn spawn_mock_release_server(asset_name: &str) -> (String, std::thread::JoinHandle<()>) {
+    use std::io::{Read as _, Write as _};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let asset = asset_name.to_string();
+    let handle = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut buffer = [0u8; 4096];
+        let _ = stream.read(&mut buffer);
+        let body = serde_json::json!({
+            "tag_name": "v9.9.9",
+            "assets": [
+                { "name": asset, "browser_download_url": "http://example.com/a" },
+                { "name": format!("{asset}.sha256"), "browser_download_url": "http://example.com/a.sha256" }
+            ]
+        })
+        .to_string();
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        let _ = stream.write_all(response.as_bytes());
+    });
+    (format!("http://{address}/releases/latest"), handle)
+}
+
+#[test]
+fn update_check_reports_a_newer_release() {
+    let suffix = if cfg!(windows) { ".zip" } else { ".tar.gz" };
+    let asset = format!(
+        "docfoo-9.9.9-{}{suffix}",
+        docfoo_cli::update::platform_tag()
+    );
+    let (url, handle) = spawn_mock_release_server(&asset);
+    let output = docfoo()
+        .env("DOCFOO_UPDATE_API_URL", url)
+        .args(["update", "--check", "--json"])
+        .output()
+        .expect("run docfoo");
+    handle.join().unwrap();
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json envelope");
+    assert_eq!(value["command"], "update");
+    assert_eq!(value["data"]["updateAvailable"], true);
+    assert_eq!(value["data"]["latest"], "9.9.9");
+    assert_eq!(value["data"]["asset"], asset);
+}
+
+#[test]
+fn update_check_error_path_is_clean() {
+    let output = docfoo()
+        .env(
+            "DOCFOO_UPDATE_API_URL",
+            "http://127.0.0.1:1/releases/latest",
+        )
+        .args(["update", "--check"])
+        .output()
+        .expect("run docfoo");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("update check failed"), "stderr: {stderr}");
+}
+
+#[test]
+fn version_verbose_mentions_the_sidecar() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .args(["version", "--verbose", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("sidecar:"), "stdout: {stdout}");
+}
+
+#[test]
+fn missing_sidecar_reports_install_and_build_hints() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = docfoo()
+        .env_remove("DOCFOO_SIDECAR_BIN")
+        .env_remove("DOCFOO_SIDECAR_TS")
+        .args(["model", "--list", "--workspace"])
+        .arg(temp.path())
+        .output()
+        .expect("run docfoo");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("docfoo-agent was not found"),
+        "stderr: {stderr}"
+    );
+    assert!(
+        stderr.contains("Extract the full download"),
+        "stderr: {stderr}"
+    );
+    assert!(stderr.contains("sidecar/build.sh"), "stderr: {stderr}");
+    assert!(!stderr.contains('\u{2014}'), "stderr: {stderr}");
+}

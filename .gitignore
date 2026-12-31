@@ -1,0 +1,28 @@
+/target
+.agent/
+__pycache__/
+node_modules/
+sidecar/node_modules/
+sidecar/docfoo-agent
+sidecar/docfoo-agent.exe
+*.log
+dist/
+.pi/
+.pytest_cache/
+.deployment-cache/
+
+# Local credentials and editor/OS state
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
+*.part
+*.tsbuildinfo
+coverage/
+
+# Benchmark harness
+benchmarks/
