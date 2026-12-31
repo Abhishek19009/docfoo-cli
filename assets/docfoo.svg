@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" shape-rendering="geometricPrecision" role="img" aria-labelledby="docfoo-genie-title docfoo-genie-description">
   <title id="docfoo-genie-title">DocFoo: Laughing Fold, Genie</title>
   <desc id="docfoo-genie-description">The original laughing mask and rising hook, floating above a restrained, tapered wisp in the same color that curls beneath the chin.</desc>
-  <path fill="currentColor" d="
+  <path fill="#111827" d="
     M128 275
     C84 291 64 324 89 353
     C116 385 164 400 216 409
@@ -19,7 +19,7 @@
     C335 428 391 421 411 405
     C431 389 392 378 355 376 Z
   "/>
-  <path fill="currentColor" fill-rule="evenodd" d="
+  <path fill="#111827" fill-rule="evenodd" d="
     M112 112
     C176 146 312 152 384 120
     C408 105 424 84 429 66

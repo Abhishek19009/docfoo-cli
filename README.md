@@ -1,11 +1,8 @@
 <div align="center">
 
 <h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/docfoo-white.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/docfoo.svg" />
-    <img src="assets/docfoo.svg" alt="DocFoo" width="44" align="absmiddle" />
-  </picture>
+  <img src="assets/docfoo.svg#gh-light-mode-only" alt="DocFoo" width="44" align="absmiddle" />
+  <img src="assets/docfoo-white.svg#gh-dark-mode-only" alt="DocFoo" width="44" align="absmiddle" />
   &nbsp;DocFoo
 </h1>
 
@@ -37,15 +34,15 @@
 
 ## Why DocFoo?
 
-Most RAG tools treat technical documents like plain blog posts. They chop PDFs into arbitrary 500-token chunks, strip out every diagram and table, and ask you to run an embedding model plus a vector database just to search your own folder of papers. The alternative — pointing a multi-turn coding agent at your files — burns several round-trips grepping and reading before it even starts answering.
+Most RAG tools treat technical documents like plain blog posts. They chop PDFs into arbitrary 500-token chunks, strip out every diagram and table, and ask you to run an embedding model plus a vector database just to search your own folder of papers. The alternative, pointing a multi-turn coding agent at your files, burns several round-trips grepping and reading before it even starts answering.
 
 **DocFoo takes a different path:**
 
 - **Whole sections, never cut-up chunks.** Equations, proofs, and discussions stay intact inside complete Markdown sections with exact `[file:start-end]` line citations.
 - **Real figures and tables come back in the answer.** Layout-aware scanning crops every chart, diagram, and table cleanly and links it right beside the prose that explains it.
-- **Zero vector databases.** Everything — entities, typed relations, full-text indices, and source sections — lives in a single local SQLite file.
+- **Zero vector databases.** Everything (entities, typed relations, full-text indices, and source sections) lives in a single local SQLite file.
 - **Handles vague questions without slowing down technical ones.** Technical queries run locally in milliseconds with zero extra API calls. When you ask a fuzzy or lay question (*"How can the calculation stay exact if the big square array is never kept?"*), a calibrated gate wakes up a lightweight decision model to route you to the right sections in one shot.
-- **One writer call.** Retrieval finishes before the LLM ever starts talking — nearly **3x faster** than multi-turn agentic file search, and clean enough that even a local 4B model can write cited answers.
+- **One writer call.** Retrieval finishes before the LLM ever starts talking, running nearly **3x faster** than multi-turn agentic file search and clean enough that even a local 4B model can write cited answers.
 
 ---
 
@@ -97,10 +94,10 @@ Ask about a table or architecture comparison across multiple papers, and DocFoo 
 
 ## How It Works
 
-1. **Scan (`docfoo scan`)** — Runs local layout detection (`PP-DocLayoutV3`) to split PDFs into reading-ordered Markdown, keeping equations sharp and cropping figures and tables with their captions intact.
-2. **Index (`docfoo kg --index`)** — Extracts entities, typed relations, and per-section concept summaries into one embedded SQLite file. Edits and deletions sync incrementally by content hash — no full rebuilds.
-3. **Retrieve (`docfoo kg --query`)** — Runs fast local BM25 + bounded graph traversal + exact rare-code lookup (for identifiers like `A100-SXM4-40GB`). If lexical hits look weak, a noise-floor gate calls a decision model over section concepts in parallel.
-4. **Answer** — Hands complete source sections, cropped assets, and subgraph triples to your chosen model in **one single call**, then expands short citations into exact `[doc:lines]` spans automatically.
+1. **Scan (`docfoo scan`):** Runs local layout detection (`PP-DocLayoutV3`) to split PDFs into reading-ordered Markdown, keeping equations sharp and cropping figures and tables with their captions intact.
+2. **Index (`docfoo kg --index`):** Extracts entities, typed relations, and per-section concept summaries into one embedded SQLite file. Edits and deletions sync incrementally by content hash with no full rebuilds.
+3. **Retrieve (`docfoo kg --query`):** Runs fast local BM25 + bounded graph traversal + exact rare-code lookup (for identifiers like `A100-SXM4-40GB`). If lexical hits look weak, a noise-floor gate calls a decision model over section concepts in parallel.
+4. **Answer:** Hands complete source sections, cropped assets, and subgraph triples to your chosen model in **one single call**, then expands short citations into exact `[doc:lines]` spans automatically.
 
 ---
 
@@ -117,7 +114,7 @@ Evaluated on a **50-paper QASPER benchmark** (552 whole sections, 2,001 entities
 
 - **2.70x faster end-to-end** than multi-turn agentic file search (`3.11 s` vs. `8.40 s` mean across 12 multi-section QASPER queries on GPT-6-Luna) with higher Token-F1 (`0.295` vs. `0.232`) and gold recall (`0.757` vs. `0.656`).
 - **Up to 264x faster incremental updates** when adding or editing a section vs. rebuilding from scratch.
-- **~8.3 KiB per section** on disk — a 5,000-section technical library fits in under 40 MB.
+- **~8.3 KiB per section** on disk: a 5,000-section technical library fits in under 40 MB.
 
 ---
 
@@ -154,7 +151,7 @@ docfoo scan paper.pdf --output papers
 # 5. Build the local SQLite knowledge graph
 docfoo kg --index --scope papers
 
-# 6. Ask anything — get cited answers with figures & tables
+# 6. Ask anything and get cited answers with figures & tables
 docfoo kg --query "Why doesn't FlashAttention store the N×N matrix?" --scope papers
 ```
 
