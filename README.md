@@ -74,21 +74,6 @@ Other RAG pipelines hand you a wall of paraphrased text with broken citations. D
   </tr>
 </table>
 
-Ask about a table or architecture comparison across multiple papers, and DocFoo preserves those visuals too:
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="assets/examples/transformer-table1.jpg" alt="Attention Is All You Need Table 1 cropped by DocFoo" width="96%" />
-      <br/><sub><b>Verbatim tables preserved</b> (<i>Attention Is All You Need</i>, Table 1)</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="assets/examples/longformer-fig4.jpg" alt="Longformer Figure 4 cropped by DocFoo" width="96%" />
-      <br/><sub><b>Multi-paper figure comparisons</b> (<i>Longformer</i>, Figure 4)</sub>
-    </td>
-  </tr>
-</table>
-
 ---
 
 ## How It Works
