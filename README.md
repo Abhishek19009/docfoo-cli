@@ -5,7 +5,7 @@
   <img src="assets/docfoo-wordmark-dark.svg#gh-dark-mode-only" alt="DocFoo" width="230" />
 </p>
 
-<p><strong>Read the whole paper. Keep the figures. Skip the vector database.</strong></p>
+<p><strong>Fast, vectorless, non-agentic retrieval engine.</strong></p>
 
 <p>
   <a href="https://github.com/Abhishek19009/docfoo-cli/releases"><img src="https://img.shields.io/badge/Rust-1.88%2B-orange?style=flat-square&logo=rust&logoColor=white" alt="Rust 1.88+" /></a>
